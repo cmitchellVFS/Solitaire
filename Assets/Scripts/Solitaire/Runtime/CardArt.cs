@@ -128,7 +128,11 @@ namespace Solitaire
 
         static bool InCircle(float u, float v, float cx, float cy, float r) => (u - cx) * (u - cx) + (v - cy) * (v - cy) <= r * r;
 
-        static bool InSuit(Suit suit, float u, float v)
+        /// <summary>
+        /// Whether the point (u, v) lies inside the suit symbol drawn in the square [-1, 1] (v up). Shared with the
+        /// app-icon generator so the icon's pips match the cards.
+        /// </summary>
+        public static bool InSuit(Suit suit, float u, float v)
         {
             switch (suit)
             {

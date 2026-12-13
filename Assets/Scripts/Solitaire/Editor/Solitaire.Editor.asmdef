@@ -2,7 +2,8 @@
     "name": "Solitaire.Editor",
     "rootNamespace": "Solitaire.EditorTools",
     "references": [
-        "Solitaire.Core"
+        "Solitaire.Core",
+        "Solitaire.Runtime"
     ],
     "includePlatforms": [
         "Editor"
