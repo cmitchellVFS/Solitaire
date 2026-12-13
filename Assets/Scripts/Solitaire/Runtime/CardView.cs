@@ -6,8 +6,8 @@ using UnityEngine.UI;
 namespace Solitaire
 {
     /// <summary>
-    /// One card on screen. It glides toward the position the table gives it, flips with a short squash, and forwards
-    /// taps and drags to its <see cref="TableView"/>.
+    /// One card on screen. It glides toward the position it is given, flips with a short squash, and forwards taps
+    /// and drags to its <see cref="ICardInputHandler"/>. Without a handler it is decoration and ignores input.
     /// </summary>
     public sealed class CardView : MonoBehaviour,
         IPointerClickHandler, IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
@@ -23,7 +23,7 @@ namespace Solitaire
         public bool Dragging { get; set; }
         public RectTransform Rect { get; private set; }
 
-        TableView table;
+        ICardInputHandler handler;
         Image shadow, face, back, pattern, backFrame;
         GameObject faceContent;
         Vector2 target;
@@ -31,20 +31,21 @@ namespace Solitaire
         bool pendingFace;
         float shakeTimer;
 
-        public static CardView Create(Transform parent, int id, TableView table, Color backColor)
+        /// <param name="inputHandler">Receives the card's taps and drags; null for a card that is only shown.</param>
+        public static CardView Create(Transform parent, int id, ICardInputHandler inputHandler, Color backColor)
         {
             RectTransform rt = UIBuilder.Rect(Cards.Name(id), parent);
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0.5f, 0.5f);
             var view = rt.gameObject.AddComponent<CardView>();
-            view.Build(id, table, backColor);
+            view.Build(id, inputHandler, backColor);
             return view;
         }
 
-        void Build(int id, TableView owner, Color backColor)
+        void Build(int id, ICardInputHandler inputHandler, Color backColor)
         {
             Id = Cards.IdOf(id);
-            table = owner;
+            handler = inputHandler;
             Rect = (RectTransform)transform;
 
             shadow = UIBuilder.Image(transform, "Shadow", CardArt.SoftShadow, new Color(0f, 0f, 0f, 0.32f));
@@ -52,7 +53,7 @@ namespace Solitaire
 
             face = UIBuilder.Image(transform, "Face", CardArt.CardFace, Color.white);
             face.rectTransform.Stretch();
-            face.raycastTarget = table != null;
+            face.raycastTarget = handler != null;
 
             faceContent = UIBuilder.Rect("Content", face.transform).Stretch().gameObject;
             Suit suit = Cards.SuitOf(Id);
@@ -82,7 +83,7 @@ namespace Solitaire
 
             back = UIBuilder.Image(transform, "Back", CardArt.Rounded, backColor);
             back.rectTransform.Stretch();
-            back.raycastTarget = table != null;
+            back.raycastTarget = handler != null;
             pattern = UIBuilder.Image(back.transform, "Pattern", CardArt.Pattern, new Color(1f, 1f, 1f, 0.17f));
             pattern.type = Image.Type.Tiled;
             pattern.rectTransform.Anchor(0.1f, 0.075f, 0.9f, 0.925f);
@@ -178,7 +179,7 @@ namespace Solitaire
                 {
                     pos = target;
                     Flying = false;
-                    if (table != null) table.OnCardLanded();
+                    handler?.OnCardLanded(this);
                 }
             }
             else pos = target;
@@ -195,25 +196,19 @@ namespace Solitaire
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            if (table == null || eventData.dragging || eventData.button != PointerEventData.InputButton.Left) return;
-            table.OnCardTapped(this);
+            if (handler == null || eventData.dragging || eventData.button != PointerEventData.InputButton.Left) return;
+            handler.OnCardTapped(this);
         }
 
         public void OnInitializePotentialDrag(PointerEventData eventData) => eventData.useDragThreshold = true;
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (table == null || !table.BeginDrag(this, eventData)) eventData.pointerDrag = null;
+            if (handler == null || !handler.OnCardDragBegin(this, eventData)) eventData.pointerDrag = null;
         }
 
-        public void OnDrag(PointerEventData eventData)
-        {
-            if (table != null) table.Drag(eventData);
-        }
+        public void OnDrag(PointerEventData eventData) => handler?.OnCardDrag(this, eventData);
 
-        public void OnEndDrag(PointerEventData eventData)
-        {
-            if (table != null) table.EndDrag(eventData);
-        }
+        public void OnEndDrag(PointerEventData eventData) => handler?.OnCardDragEnd(this, eventData);
     }
 }

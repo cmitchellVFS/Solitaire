@@ -10,8 +10,9 @@ namespace Solitaire
     /// <summary>
     /// Lays out the piles for the current screen shape and keeps the 52 <see cref="CardView"/>s in step with the
     /// <see cref="KlondikeGame"/>. Handles taps (smart move), drags (drop on the pile under the card) and the stock.
+    /// The cards report their input through <see cref="ICardInputHandler"/>, so they never refer back to this class.
     /// </summary>
-    public sealed class TableView : MonoBehaviour
+    public sealed class TableView : MonoBehaviour, ICardInputHandler
     {
         /// <summary>Raised after every change the player made to the game here.</summary>
         public event Action Changed;
@@ -120,7 +121,8 @@ namespace Solitaire
             SortSiblings();
         }
 
-        public void OnCardLanded() => resortPending = true;
+        /// <summary>A card stopped gliding: redraw the stacking order so it drops back into its pile.</summary>
+        public void OnCardLanded(CardView card) => resortPending = true;
 
         // ---------------------------------------------------------------- layout
 
@@ -286,7 +288,8 @@ namespace Solitaire
             return local;
         }
 
-        public bool BeginDrag(CardView view, PointerEventData e)
+        /// <summary>Picks up the card and every card on top of it, when the rules allow.</summary>
+        public bool OnCardDragBegin(CardView view, PointerEventData e)
         {
             if (InputLocked || game == null || game.IsWon || dragCards.Count > 0) return false;
             if (view.Pile == Pile.Stock || !game.CanPickUp(view.Pile, view.Index)) return false;
@@ -309,14 +312,15 @@ namespace Solitaire
             return true;
         }
 
-        public void Drag(PointerEventData e)
+        public void OnCardDrag(CardView card, PointerEventData e)
         {
             if (dragCards.Count == 0) return;
             Vector2 basePos = ToLocal(e) - dragGrab;
             for (int i = 0; i < dragCards.Count; i++) dragCards[i].Rect.anchoredPosition = basePos + dragOffsets[i];
         }
 
-        public void EndDrag(PointerEventData e)
+        /// <summary>Drops the held cards on the best legal pile, or sends them gliding back.</summary>
+        public void OnCardDragEnd(CardView card, PointerEventData e)
         {
             if (dragCards.Count == 0) return;
             int to = FindDropTarget(dragCards[0].Rect.anchoredPosition, ToLocal(e));
