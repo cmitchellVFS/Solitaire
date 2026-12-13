@@ -122,7 +122,7 @@ namespace Solitaire
         }
 
         /// <summary>A card stopped gliding: redraw the stacking order so it drops back into its pile.</summary>
-        public void OnCardLanded(CardView card) => resortPending = true;
+        public void OnCardLanded(int cardId) => resortPending = true;
 
         // ---------------------------------------------------------------- layout
 
@@ -256,8 +256,9 @@ namespace Solitaire
 
         // ---------------------------------------------------------------- taps
 
-        public void OnCardTapped(CardView view)
+        public void OnCardTapped(int cardId)
         {
+            CardView view = cards[cardId];
             if (InputLocked || game == null || game.IsWon || dragCards.Count > 0) return;
             if (view.Pile == Pile.Stock)
             {
@@ -289,8 +290,9 @@ namespace Solitaire
         }
 
         /// <summary>Picks up the card and every card on top of it, when the rules allow.</summary>
-        public bool OnCardDragBegin(CardView view, PointerEventData e)
+        public bool OnCardDragBegin(int cardId, PointerEventData e)
         {
+            CardView view = cards[cardId];
             if (InputLocked || game == null || game.IsWon || dragCards.Count > 0) return false;
             if (view.Pile == Pile.Stock || !game.CanPickUp(view.Pile, view.Index)) return false;
 
@@ -312,7 +314,7 @@ namespace Solitaire
             return true;
         }
 
-        public void OnCardDrag(CardView card, PointerEventData e)
+        public void OnCardDrag(int cardId, PointerEventData e)
         {
             if (dragCards.Count == 0) return;
             Vector2 basePos = ToLocal(e) - dragGrab;
@@ -320,7 +322,7 @@ namespace Solitaire
         }
 
         /// <summary>Drops the held cards on the best legal pile, or sends them gliding back.</summary>
-        public void OnCardDragEnd(CardView card, PointerEventData e)
+        public void OnCardDragEnd(int cardId, PointerEventData e)
         {
             if (dragCards.Count == 0) return;
             int to = FindDropTarget(dragCards[0].Rect.anchoredPosition, ToLocal(e));

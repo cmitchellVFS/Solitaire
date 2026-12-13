@@ -179,7 +179,7 @@ namespace Solitaire
                 {
                     pos = target;
                     Flying = false;
-                    handler?.OnCardLanded(this);
+                    handler?.OnCardLanded(Id);
                 }
             }
             else pos = target;
@@ -197,18 +197,18 @@ namespace Solitaire
         public void OnPointerClick(PointerEventData eventData)
         {
             if (handler == null || eventData.dragging || eventData.button != PointerEventData.InputButton.Left) return;
-            handler.OnCardTapped(this);
+            handler.OnCardTapped(Id);
         }
 
         public void OnInitializePotentialDrag(PointerEventData eventData) => eventData.useDragThreshold = true;
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (handler == null || !handler.OnCardDragBegin(this, eventData)) eventData.pointerDrag = null;
+            if (handler == null || !handler.OnCardDragBegin(Id, eventData)) eventData.pointerDrag = null;
         }
 
-        public void OnDrag(PointerEventData eventData) => handler?.OnCardDrag(this, eventData);
+        public void OnDrag(PointerEventData eventData) => handler?.OnCardDrag(Id, eventData);
 
-        public void OnEndDrag(PointerEventData eventData) => handler?.OnCardDragEnd(this, eventData);
+        public void OnEndDrag(PointerEventData eventData) => handler?.OnCardDragEnd(Id, eventData);
     }
 }
