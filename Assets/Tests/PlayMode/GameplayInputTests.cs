@@ -234,6 +234,24 @@ namespace Solitaire.Tests
             Assert.AreEqual(DrawMode.One, app.Game.Game.Draw);
         }
 
+        [Test]
+        public void Settings_OnFirstLaunch_DefaultToDrawThree()
+        {
+            const string key = "solitaire.draw";
+            bool had = PlayerPrefs.HasKey(key);
+            int saved = PlayerPrefs.GetInt(key);
+            try
+            {
+                PlayerPrefs.DeleteKey(key);
+                Assert.AreEqual(DrawMode.Three, GameSettings.Load().Draw);
+                Assert.AreEqual(DrawMode.Three, new GameSettings().Draw);
+            }
+            finally
+            {
+                if (had) PlayerPrefs.SetInt(key, saved);
+            }
+        }
+
         [UnityTest]
         public IEnumerator IdleFrameRate_SlowsWhenStill_AndWakesOnPress()
         {

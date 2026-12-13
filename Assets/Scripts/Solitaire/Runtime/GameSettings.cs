@@ -6,7 +6,7 @@ namespace Solitaire
     /// <summary>Player options, kept in PlayerPrefs.</summary>
     public sealed class GameSettings
     {
-        public DrawMode Draw = DrawMode.One;
+        public DrawMode Draw = DrawMode.Three;
         public ScoringMode Scoring = ScoringMode.Standard;
         public bool AutoFinish = true;
         public bool ShowTimer = true;
@@ -19,7 +19,7 @@ namespace Solitaire
         {
             return new GameSettings
             {
-                Draw = PlayerPrefs.GetInt(Prefix + "draw", 1) == 3 ? DrawMode.Three : DrawMode.One,
+                Draw = PlayerPrefs.GetInt(Prefix + "draw", 3) == 1 ? DrawMode.One : DrawMode.Three,
                 Scoring = PlayerPrefs.GetInt(Prefix + "scoring", 0) == 1 ? ScoringMode.Vegas : ScoringMode.Standard,
                 AutoFinish = PlayerPrefs.GetInt(Prefix + "autoFinish", 1) == 1,
                 ShowTimer = PlayerPrefs.GetInt(Prefix + "showTimer", 1) == 1,
