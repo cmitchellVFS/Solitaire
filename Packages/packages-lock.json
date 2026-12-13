@@ -1,5 +1,14 @@
 {
   "dependencies": {
+    "com.qhenshaw.unitycliextensions": {
+      "version": "https://github.com/qhenshaw/UnityCLIExtensions.git",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.pipeline": "1.0.0"
+      },
+      "hash": "eac220fb91729f48e9d26a123b7df91069744401"
+    },
     "com.unity.ai.navigation": {
       "version": "2.0.13",
       "depth": 0,
