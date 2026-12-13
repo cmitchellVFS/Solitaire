@@ -156,6 +156,7 @@ namespace Solitaire
         void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            if (Flying || Dragging || flipTimer > 0f || shakeTimer > 0f) IdleFrameRate.KeepAwake();
             if (flipTimer > 0f)
             {
                 flipTimer -= dt;

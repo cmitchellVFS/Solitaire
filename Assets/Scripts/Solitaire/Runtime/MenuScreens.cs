@@ -94,6 +94,7 @@ namespace Solitaire
         public event Action Changed;
 
         GameSettings settings;
+        ScrollRect scroll;
 
         public static OptionsScreen Create(RectTransform parent, GameSettings settings)
         {
@@ -101,6 +102,12 @@ namespace Solitaire
             var screen = rt.gameObject.AddComponent<OptionsScreen>();
             screen.Build(settings);
             return screen;
+        }
+
+        void Update()
+        {
+            // A flicked list keeps gliding after the finger lifts: draw it at full rate until it stops.
+            if (scroll != null && scroll.velocity.sqrMagnitude > 1f) IdleFrameRate.KeepAwake();
         }
 
         void Build(GameSettings gameSettings)
@@ -138,7 +145,7 @@ namespace Solitaire
             var fitter = content.gameObject.AddComponent<ContentSizeFitter>();
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll = viewport.gameObject.AddComponent<ScrollRect>();
             scroll.content = content;
             scroll.viewport = viewport;
             scroll.horizontal = false;

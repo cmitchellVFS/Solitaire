@@ -32,8 +32,9 @@ namespace Solitaire
 
         void Awake()
         {
-            Application.targetFrameRate = Application.isMobilePlatform ? 60 : -1;
+            Application.targetFrameRate = Application.isMobilePlatform ? IdleFrameRate.ActiveRate : -1;
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
+            gameObject.AddComponent<IdleFrameRate>();
             settings = GameSettings.Load();
             EnsureEventSystem();
             BuildCanvas();
@@ -105,6 +106,7 @@ namespace Solitaire
             var size = new Vector2(Screen.width, Screen.height);
             if (force || size != lastScreen)
             {
+                IdleFrameRate.KeepAwake();
                 lastScreen = size;
                 bool portrait = size.y > size.x;
                 scaler.referenceResolution = portrait ? new Vector2(720f, 1280f) : new Vector2(1280f, 720f);

@@ -53,6 +53,12 @@ namespace Solitaire
             slotLayer = TopLeftLayer("Slots");
             cardLayer = TopLeftLayer("Cards");
 
+            // The cards get a canvas of their own. A moving card makes Unity rebuild the draw data of its canvas,
+            // and this keeps that rebuild to the 52 cards instead of the whole screen (score bar, buttons, slots).
+            // A nested canvas takes its scale and draw order from the parent; it needs its own raycaster for taps.
+            cardLayer.gameObject.AddComponent<Canvas>();
+            cardLayer.gameObject.AddComponent<GraphicRaycaster>();
+
             for (int p = 0; p < Pile.Count; p++)
             {
                 Image slot = UIBuilder.Image(slotLayer, "Slot " + p, CardArt.RoundedOutline, Theme.Slot);

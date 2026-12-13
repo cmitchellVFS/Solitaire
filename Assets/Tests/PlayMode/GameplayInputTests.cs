@@ -95,16 +95,21 @@ namespace Solitaire.Tests
             return null;
         }
 
-        /// <summary>Waits until every card has stopped gliding.</summary>
+        /// <summary>
+        /// Waits until every card has stopped gliding. Timed in seconds, not frames: the Editor's frame rate is
+        /// uncapped, so a frame count can run out before a glide (about 0.3 s) does.
+        /// </summary>
         static IEnumerator Settle()
         {
-            for (int i = 0; i < 120; i++)
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (Time.realtimeSinceStartup < deadline)
             {
                 bool moving = false;
                 foreach (CardView v in Object.FindObjectsByType<CardView>()) moving |= v.Flying;
                 if (!moving) yield break;
                 yield return null;
             }
+            Assert.Fail("cards were still gliding after 3 seconds");
         }
 
         /// <summary>Finds a deal whose opening has a tableau top card that fits on another column's top card.</summary>
@@ -227,6 +232,33 @@ namespace Solitaire.Tests
             yield return ClickButton("Back");
             yield return ClickButton("New Game");
             Assert.AreEqual(DrawMode.One, app.Game.Game.Draw);
+        }
+
+        [UnityTest]
+        public IEnumerator IdleFrameRate_SlowsWhenStill_AndWakesOnPress()
+        {
+            bool saved = IdleFrameRate.Enabled;
+            IdleFrameRate.Enabled = true; // on by default only on phones
+            try
+            {
+                yield return ClickButton("New Game");
+                yield return Settle();
+                Assert.IsFalse(IdleFrameRate.Idle, "full rate right after the click");
+
+                yield return new WaitForSecondsRealtime(IdleFrameRate.LingerSeconds + 0.3f);
+                Assert.IsTrue(IdleFrameRate.Idle, "rendering slows once nothing moves");
+
+                Vector2 corner = new Vector2(5f, 5f);
+                yield return MoveTo(corner, true);
+                yield return null;
+                Assert.IsFalse(IdleFrameRate.Idle, "a press brings full rate back at once");
+                yield return MoveTo(corner, false);
+            }
+            finally
+            {
+                IdleFrameRate.Enabled = saved;
+                UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = 1;
+            }
         }
     }
 }

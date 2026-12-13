@@ -223,6 +223,7 @@ namespace Solitaire
             var wait = new WaitForSecondsRealtime(0.07f);
             while (Game.AutoCompleteStep())
             {
+                IdleFrameRate.KeepAwake();
                 Table.Sync(true);
                 RefreshHud();
                 yield return wait;
@@ -246,6 +247,7 @@ namespace Solitaire
             yield return new WaitForSecondsRealtime(0.6f);
             if (Game == null || !Game.IsWon) yield break;
             winStats.text = $"{ScoreLine()}\nMoves: {Game.Moves}    Time: {FormatTime(Game.ElapsedSeconds)}";
+            IdleFrameRate.KeepAwake();
             winPanel.SetActive(true);
             winPanel.transform.SetAsLastSibling();
             DeleteSave();
