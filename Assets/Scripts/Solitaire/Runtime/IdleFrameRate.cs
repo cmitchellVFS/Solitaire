@@ -26,6 +26,15 @@ namespace Solitaire
         /// <summary>On by default on phones and tablets only; tests and the Editor can switch it on.</summary>
         public static bool Enabled { get; set; } = Application.isMobilePlatform;
 
+        // With domain reload off in the Editor, statics outlive a Play session: put them back to their start values.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            lastActive = float.NegativeInfinity;
+            Enabled = Application.isMobilePlatform;
+            OnDemandRendering.renderFrameInterval = 1;
+        }
+
         /// <summary>True while rendering is slowed.</summary>
         public static bool Idle => OnDemandRendering.renderFrameInterval > 1;
 
