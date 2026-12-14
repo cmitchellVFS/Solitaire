@@ -1,5 +1,6 @@
 using System;
 using Solitaire.Core;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -12,7 +13,7 @@ namespace Solitaire
 
         RectTransform hero, menu;
         Button continueButton;
-        Text modeText;
+        TMP_Text modeText;
         bool? portrait;
 
         public static StartScreen Create(RectTransform parent)
@@ -44,9 +45,11 @@ namespace Solitaire
                 card.Rect.localRotation = Quaternion.Euler(0f, 0f, -t * 11f);
             }
 
-            Text title = UIBuilder.Label(hero, "Klondike", 104, Theme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            TextMeshProUGUI title = UIBuilder.Label(hero, "Klondike", 112, Theme.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            title.characterSpacing = -7f;
             title.rectTransform.Anchor(0f, 0.22f, 1f, 0.42f);
-            Text subtitle = UIBuilder.Label(hero, "S O L I T A I R E", 34, Theme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            TextMeshProUGUI subtitle = UIBuilder.Label(hero, "SOLITAIRE", 34, Theme.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            subtitle.characterSpacing = 40f;
             subtitle.rectTransform.Anchor(0f, 0.12f, 1f, 0.22f);
 
             VerticalLayoutGroup column = UIBuilder.Column(menu, 16f, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleCenter);
@@ -121,7 +124,7 @@ namespace Solitaire
             header.pivot = new Vector2(0.5f, 1f);
             header.sizeDelta = new Vector2(0f, 110f);
             header.anchoredPosition = Vector2.zero;
-            Text title = UIBuilder.Label(header, "Options", 56, Theme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            TextMeshProUGUI title = UIBuilder.Label(header, "Options", 56, Theme.Text, TextAlignmentOptions.Center, FontStyles.Bold);
             title.rectTransform.Stretch();
             Button back = UIBuilder.Button(header, "Back", () => BackRequested?.Invoke(), Theme.ButtonQuiet, Theme.Text, 30, 70f);
             RectTransform backRt = (RectTransform)back.transform;
@@ -185,14 +188,14 @@ namespace Solitaire
 
         static void Section(RectTransform parent, string text)
         {
-            Text t = UIBuilder.Label(parent, text, 28, Theme.Text, TextAnchor.LowerLeft, FontStyle.Bold);
+            TextMeshProUGUI t = UIBuilder.Label(parent, text, 28, Theme.Text, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
             UIBuilder.Layout(t, 52f);
         }
 
         static void Note(RectTransform parent, string text)
         {
-            Text t = UIBuilder.Label(parent, text, 22, Theme.TextDim, TextAnchor.UpperLeft);
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            TextMeshProUGUI t = UIBuilder.Label(parent, text, 22, Theme.TextDim, TextAlignmentOptions.TopLeft);
+            t.textWrappingMode = TextWrappingModes.Normal;
             UIBuilder.Layout(t, 64f);
         }
     }

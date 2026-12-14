@@ -87,6 +87,8 @@ namespace Solitaire
 
             background = UIBuilder.Image(canvasRect, "Background", null, Theme.TableColors[0]);
             background.rectTransform.Stretch();
+            // Darker edges and a faint felt mottle over the flat color, whichever table color is chosen.
+            UIBuilder.Image(canvasRect, "Vignette", CardArt.Vignette, Color.white).rectTransform.Stretch();
 
             safeRoot = UIBuilder.Rect("Safe Area", canvasRect);
             UpdateScaling(true);

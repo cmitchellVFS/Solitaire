@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using Solitaire.Core;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -16,11 +17,19 @@ namespace Solitaire
         public KlondikeGame Game { get; private set; }
         public TableView Table { get; private set; }
 
+        /// <summary>
+        /// How far the bars' backgrounds reach past the safe area, in canvas units: under the status bar, the
+        /// navigation bar and a landscape notch, so the screen edges match the bars instead of showing bare table.
+        /// </summary>
+        const float Bleed = 400f;
+
         GameSettings settings;
-        Text scoreText, movesText, timeText, modeText;
+        TMP_Text scoreText, movesText, timeText, modeText;
         Button undoButton, finishButton;
         GameObject winPanel;
-        Text winStats;
+        RectTransform winCard;
+        TMP_Text winStats;
+        Celebration celebration;
         bool autoFinishing, saveDirty, wonShown;
         float saveTimer;
 
@@ -37,16 +46,16 @@ namespace Solitaire
         void Build(GameSettings gameSettings)
         {
             settings = gameSettings;
-            const float topHeight = 92f, bottomHeight = 104f;
+            const float topHeight = 92f, bottomHeight = 112f;
 
-            // Score bar.
-            Image top = UIBuilder.Image(transform, "Score Bar", null, Theme.Bar);
-            RectTransform topRt = top.rectTransform;
+            // Score bar. Its background runs on up under the status bar.
+            RectTransform topRt = UIBuilder.Rect("Score Bar", transform);
             topRt.anchorMin = new Vector2(0f, 1f);
             topRt.anchorMax = Vector2.one;
             topRt.pivot = new Vector2(0.5f, 1f);
             topRt.sizeDelta = new Vector2(0f, topHeight);
             topRt.anchoredPosition = Vector2.zero;
+            UIBuilder.Image(topRt, "Background", null, Theme.Bar).rectTransform.Stretch(-Bleed, -Bleed, -Bleed, 0f);
 
             RectTransform stats = UIBuilder.Rect("Stats", topRt).Anchor(0f, 0.38f, 1f, 1f);
             UIBuilder.Row(stats, 8f, new RectOffset(16, 16, 4, 0));
@@ -56,24 +65,25 @@ namespace Solitaire
             modeText = UIBuilder.Label(topRt, "", 22, Theme.TextDim);
             modeText.rectTransform.Anchor(0f, 0f, 1f, 0.42f);
 
-            // Buttons.
-            RectTransform bottom = UIBuilder.Image(transform, "Button Bar", null, Theme.Bar).rectTransform;
+            // Tool bar. Its background runs on down under the navigation bar.
+            RectTransform bottom = UIBuilder.Rect("Button Bar", transform);
             bottom.anchorMin = Vector2.zero;
             bottom.anchorMax = new Vector2(1f, 0f);
             bottom.pivot = new Vector2(0.5f, 0f);
             bottom.sizeDelta = new Vector2(0f, bottomHeight);
             bottom.anchoredPosition = Vector2.zero;
+            UIBuilder.Image(bottom, "Background", null, Theme.Bar).rectTransform.Stretch(-Bleed, 0f, -Bleed, -Bleed);
             RectTransform buttons = UIBuilder.Rect("Buttons", bottom).Stretch();
-            HorizontalLayoutGroup row = UIBuilder.Row(buttons, 12f, new RectOffset(16, 16, 14, 14));
+            HorizontalLayoutGroup row = UIBuilder.Row(buttons, 12f, new RectOffset(16, 16, 12, 12));
             row.childForceExpandHeight = false;
             row.childAlignment = TextAnchor.MiddleCenter;
 
-            BarButton(buttons, "Menu", () => MenuRequested?.Invoke());
-            BarButton(buttons, "New", () => NewGame(Game != null && Game.WinnableDeal));
-            BarButton(buttons, "Restart", Restart);
-            undoButton = BarButton(buttons, "Undo", Undo);
-            finishButton = BarButton(buttons, "Finish", () => StartAutoFinish());
-            ((Image)finishButton.targetGraphic).color = Theme.Accent;
+            BarButton(buttons, "Menu", CardArt.MenuIcon, () => MenuRequested?.Invoke(), Theme.ButtonQuiet, Theme.Text);
+            BarButton(buttons, "New", CardArt.NewIcon, () => NewGame(Game != null && Game.WinnableDeal), Theme.ButtonQuiet, Theme.Text);
+            BarButton(buttons, "Restart", CardArt.Recycle, Restart, Theme.ButtonQuiet, Theme.Text);
+            // Undo is the button a player reaches for most: solid, and a little wider than the rest.
+            undoButton = BarButton(buttons, "Undo", CardArt.UndoIcon, Undo, Theme.Button, Theme.ButtonText, 1.5f);
+            finishButton = BarButton(buttons, "Finish", CardArt.FinishIcon, () => StartAutoFinish(), Theme.Accent, Theme.ButtonText, 1.5f);
 
             // Table between the bars.
             RectTransform tableArea = UIBuilder.Rect("Table Area", transform).Stretch(0f, topHeight, 0f, bottomHeight);
@@ -81,41 +91,50 @@ namespace Solitaire
             Table.Changed += OnTableChanged;
 
             BuildWinPanel();
+            celebration = Celebration.Create(transform);
         }
 
-        static Text StatLabel(RectTransform parent)
+        static TMP_Text StatLabel(RectTransform parent)
         {
-            Text t = UIBuilder.Label(parent, "", 30, Theme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            TextMeshProUGUI t = UIBuilder.Label(parent, "", 30, Theme.Text, TextAlignmentOptions.Center, FontStyles.Bold);
             UIBuilder.Layout(t, -1f, -1f, 1f);
             return t;
         }
 
-        static Button BarButton(RectTransform parent, string label, UnityEngine.Events.UnityAction onClick)
+        static Button BarButton(RectTransform parent, string label, Sprite icon, UnityEngine.Events.UnityAction onClick,
+            Color background, Color foreground, float flexible = 1f)
         {
-            Button b = UIBuilder.Button(parent, label, onClick, Theme.Button, Theme.ButtonText, 28, 72f);
-            UIBuilder.Layout(b, 72f, 150f, 1f);
+            Button b = UIBuilder.IconButton(parent, label, icon, onClick, background, foreground, 88f);
+            UIBuilder.Layout(b, 88f, 110f, flexible);
             return b;
         }
 
         void BuildWinPanel()
         {
             Image dim = UIBuilder.Image(transform, "Win Panel", null, new Color(0f, 0f, 0f, 0.45f));
-            dim.rectTransform.Stretch();
+            dim.rectTransform.Stretch(-Bleed, -Bleed, -Bleed, -Bleed);
             dim.raycastTarget = true;
             winPanel = dim.gameObject;
 
-            Image card = UIBuilder.Image(dim.transform, "Panel", CardArt.Rounded, Theme.CardFace, 1.2f);
+            // The panel sits in the middle of the safe area, not of the bled dim.
+            RectTransform safe = UIBuilder.Rect("Safe", dim.transform).Stretch(Bleed, Bleed, Bleed, Bleed);
+            Image card = UIBuilder.Image(safe, "Panel", CardArt.Rounded, Theme.CardFace, 1.2f);
             RectTransform rt = card.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.sizeDelta = new Vector2(560f, 0f);
+            winCard = rt;
             UIBuilder.Column(rt, 18f, new RectOffset(40, 40, 36, 40), TextAnchor.MiddleCenter);
             var fitter = rt.gameObject.AddComponent<ContentSizeFitter>();
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            Text title = UIBuilder.Label(rt, "You won!", 56, Theme.ButtonText, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIBuilder.Layout(title, 80f);
-            winStats = UIBuilder.Label(rt, "", 28, Theme.ButtonText);
-            UIBuilder.Layout(winStats, 120f);
+            Image crown = UIBuilder.Image(rt, "Crown", CardArt.Crown(13), Theme.Accent);
+            crown.preserveAspect = true;
+            UIBuilder.Layout(crown, 72f);
+            TextMeshProUGUI title = UIBuilder.Label(rt, "You won!", 60, Theme.ButtonText, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIBuilder.Layout(title, 76f);
+            winStats = UIBuilder.Label(rt, "", 30, Theme.ButtonText);
+            winStats.lineSpacing = 20f;
+            UIBuilder.Layout(winStats, 110f);
             UIBuilder.Button(rt, "New Game", () => NewGame(Game != null && Game.WinnableDeal), Theme.TableColors[0], Theme.Text, 30);
             UIBuilder.Button(rt, "Menu", () => MenuRequested?.Invoke(), new Color(0.85f, 0.84f, 0.8f), Theme.ButtonText, 30);
             winPanel.SetActive(false);
@@ -168,6 +187,7 @@ namespace Solitaire
             Game = game;
             Table.SetGame(game);
             winPanel.SetActive(false);
+            celebration.Stop();
             saveDirty = true;
             RefreshHud();
         }
@@ -194,7 +214,11 @@ namespace Solitaire
         {
             if (Game == null || autoFinishing || !Game.CanUndo) return;
             Game.Undo();
-            if (!Game.IsWon) winPanel.SetActive(false);
+            if (!Game.IsWon)
+            {
+                winPanel.SetActive(false);
+                celebration.Stop();
+            }
             wonShown = Game.IsWon;
             Table.Sync(true);
             saveDirty = true;
@@ -244,13 +268,29 @@ namespace Solitaire
 
         IEnumerator ShowWinPanel()
         {
-            yield return new WaitForSecondsRealtime(0.6f);
+            yield return new WaitForSecondsRealtime(0.4f);
             if (Game == null || !Game.IsWon) yield break;
+            DeleteSave();
+            celebration.Play();
+            yield return new WaitForSecondsRealtime(1.1f);
+            if (Game == null || !Game.IsWon) yield break;
+
             winStats.text = $"{ScoreLine()}\nMoves: {Game.Moves}    Time: {FormatTime(Game.ElapsedSeconds)}";
-            IdleFrameRate.KeepAwake();
             winPanel.SetActive(true);
             winPanel.transform.SetAsLastSibling();
-            DeleteSave();
+            celebration.transform.SetAsLastSibling();
+
+            // Pop the panel in: a quick overshoot from slightly small.
+            const float popSeconds = 0.32f;
+            for (float t = 0f; t < popSeconds; t += Time.unscaledDeltaTime)
+            {
+                IdleFrameRate.KeepAwake();
+                float x = t / popSeconds - 1f;
+                float s = 1f + 2.4f * x * x * x + 1.4f * x * x; // ease-out-back, 0 -> 1
+                winCard.localScale = Vector3.one * Mathf.LerpUnclamped(0.8f, 1f, s);
+                yield return null;
+            }
+            winCard.localScale = Vector3.one;
         }
 
         // ---------------------------------------------------------------- HUD, time and saving
@@ -277,7 +317,13 @@ namespace Solitaire
                 : "";
             modeText.text = $"Draw {(int)Game.Draw} · {(Game.Scoring == ScoringMode.Vegas ? "Vegas" : "Standard")}{passes} · " +
                             $"{(Game.WinnableDeal ? "Winning deal" : "Deal")} #{Game.Seed}";
-            undoButton.interactable = Game.CanUndo && !autoFinishing;
+            bool canUndo = Game.CanUndo && !autoFinishing;
+            if (undoButton.interactable != canUndo)
+            {
+                undoButton.interactable = canUndo;
+                // A turned-off button fades to a ghost of the bar, so its dark icon goes light to stay readable.
+                undoButton.SetForeground(canUndo ? Theme.ButtonText : new Color(1f, 1f, 1f, 0.45f));
+            }
             finishButton.gameObject.SetActive(Game.CanAutoComplete && !autoFinishing);
         }
 

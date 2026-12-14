@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Solitaire.Core;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -81,7 +82,7 @@ namespace Solitaire.Tests
             Button button = null;
             foreach (Button b in Object.FindObjectsByType<Button>())
             {
-                Text t = b.GetComponentInChildren<Text>();
+                TMP_Text t = b.GetComponentInChildren<TMP_Text>();
                 if (t != null && t.text == label && b.isActiveAndEnabled) button = b;
             }
             Assert.NotNull(button, $"a visible \"{label}\" button");

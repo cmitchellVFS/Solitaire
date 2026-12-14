@@ -1,16 +1,16 @@
 using System;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace Solitaire
 {
-    /// <summary>Small helpers to build uGUI hierarchies from code.</summary>
+    /// <summary>Small helpers to build uGUI hierarchies from code. Text is TextMesh Pro, so it stays sharp at any size.</summary>
     public static class UIBuilder
     {
-        static Font font;
-
-        public static Font Font => font ? font : font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        /// <summary>The font every label uses: TMP's default (Liberation Sans, set in TMP Settings).</summary>
+        public static TMP_FontAsset Font => TMP_Settings.defaultFontAsset;
 
         public static RectTransform Rect(string name, Transform parent)
         {
@@ -56,37 +56,57 @@ namespace Solitaire
             return img;
         }
 
-        public static Text Label(Transform parent, string text, int size, Color color, TextAnchor align = TextAnchor.MiddleCenter,
-            FontStyle style = FontStyle.Normal)
+        /// <summary>A single line of text that may run past its rect. Set <see cref="TMP_Text.textWrappingMode"/> to wrap.</summary>
+        public static TextMeshProUGUI Label(Transform parent, string text, float size, Color color,
+            TextAlignmentOptions align = TextAlignmentOptions.Center, FontStyles style = FontStyles.Normal)
         {
             RectTransform rt = Rect("Label", parent);
-            var t = rt.gameObject.AddComponent<Text>();
+            var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
             t.font = Font;
             t.text = text;
             t.fontSize = size;
             t.color = color;
             t.alignment = align;
             t.fontStyle = style;
+            // The font has no bold face, so TMP thickens the regular one and spreads the letters to make room.
+            // Pull most of that spread back, or bold words look tracked out.
+            if ((style & FontStyles.Bold) != 0) t.characterSpacing = -5f;
             t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
-            return t;
-        }
-
-        /// <summary>A label whose font size follows its rect, for text inside cards that scale with the screen.</summary>
-        public static Text FitLabel(Transform parent, string text, Color color, TextAnchor align, FontStyle style = FontStyle.Bold)
-        {
-            Text t = Label(parent, text, 200, color, align, style);
-            t.resizeTextForBestFit = true;
-            t.resizeTextMinSize = 4;
-            t.resizeTextMaxSize = 300;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.overflowMode = TextOverflowModes.Overflow;
             return t;
         }
 
         public static Button Button(Transform parent, string label, UnityAction onClick, Color background, Color textColor,
-            int fontSize = 30, float height = 76f)
+            float fontSize = 30, float height = 76f)
+        {
+            Button button = PlainButton(parent, label, onClick, background, height);
+            TextMeshProUGUI t = Label(button.transform, label, fontSize, textColor, TextAlignmentOptions.Center, FontStyles.Bold);
+            t.rectTransform.Stretch(8, 0, 8, 0);
+            return button;
+        }
+
+        /// <summary>A button with an icon over a short caption, as on a phone's tool bar.</summary>
+        public static Button IconButton(Transform parent, string label, Sprite icon, UnityAction onClick, Color background,
+            Color foreground, float height)
+        {
+            Button button = PlainButton(parent, label, onClick, background, height);
+            Image image = Image(button.transform, "Icon", icon, foreground);
+            image.preserveAspect = true;
+            image.rectTransform.Anchor(0.2f, 0.42f, 0.8f, 0.9f);
+            TextMeshProUGUI t = Label(button.transform, label, 21, foreground, TextAlignmentOptions.Center, FontStyles.Bold);
+            t.rectTransform.Anchor(0f, 0.06f, 1f, 0.4f);
+            return button;
+        }
+
+        /// <summary>Recolors a button's icon and caption, such as when it is turned off.</summary>
+        public static void SetForeground(this Button button, Color color)
+        {
+            foreach (Graphic g in button.GetComponentsInChildren<Graphic>(true))
+                if (g != button.targetGraphic && g.name != "Selected") g.color = color;
+        }
+
+        static Button PlainButton(Transform parent, string label, UnityAction onClick, Color background, float height)
         {
             Image bg = Image(parent, label + " Button", CardArt.Rounded, background, 1.6f);
             bg.raycastTarget = true;
@@ -104,16 +124,13 @@ namespace Solitaire
             button.navigation = nav;
             if (onClick != null) button.onClick.AddListener(onClick);
 
-            Text t = Label(bg.transform, label, fontSize, textColor, TextAnchor.MiddleCenter, FontStyle.Bold);
-            t.rectTransform.Stretch(8, 0, 8, 0);
-
             var le = bg.gameObject.AddComponent<LayoutElement>();
             le.minHeight = height;
             le.preferredHeight = height;
             return button;
         }
 
-        public static void SetLabel(this Button button, string text) => button.GetComponentInChildren<Text>().text = text;
+        public static void SetLabel(this Button button, string text) => button.GetComponentInChildren<TMP_Text>().text = text;
 
         public static VerticalLayoutGroup Column(RectTransform rt, float spacing, RectOffset padding = null,
             TextAnchor align = TextAnchor.UpperCenter)
@@ -170,7 +187,7 @@ namespace Solitaire
                 {
                     bool on = i == current;
                     var bg = (Image)buttons[i].targetGraphic;
-                    var text = buttons[i].GetComponentInChildren<Text>();
+                    var text = buttons[i].GetComponentInChildren<TMP_Text>();
                     if (swatches != null)
                     {
                         bg.color = swatches[i];

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Solitaire.Core;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -22,15 +23,22 @@ namespace Solitaire
 
         KlondikeGame game;
         GameSettings settings;
-        RectTransform area, slotLayer, cardLayer;
+        RectTransform area, slotLayer, cardLayer, overlayLayer;
         readonly CardView[] cards = new CardView[Cards.DeckSize];
         readonly Image[] slots = new Image[Pile.Count];
+        readonly Image[] glows = new Image[Pile.Count];
         readonly Vector2[] slotPos = new Vector2[Pile.Count];
         readonly Dictionary<CardView, Vector2> targets = new Dictionary<CardView, Vector2>();
         Image recycleIcon;
+        RectTransform stockBadge;
+        TMP_Text stockCount;
+        int glowBest = -2;
 
         Vector2 cardSize, lastAreaSize;
         float fanDown, fanUp, wasteFanX, bottomLimit;
+
+        static readonly Color GlowLegal = new Color(Theme.Accent.r, Theme.Accent.g, Theme.Accent.b, 0.35f);
+        static readonly Color GlowBest = new Color(Theme.Accent.r, Theme.Accent.g, Theme.Accent.b, 0.95f);
 
         readonly List<CardView> dragCards = new List<CardView>();
         readonly List<Vector2> dragOffsets = new List<Vector2>();
@@ -52,6 +60,7 @@ namespace Solitaire
             area = (RectTransform)transform;
             slotLayer = TopLeftLayer("Slots");
             cardLayer = TopLeftLayer("Cards");
+            overlayLayer = TopLeftLayer("Overlay");
 
             // The cards get a canvas of their own. A moving card makes Unity rebuild the draw data of its canvas,
             // and this keeps that rebuild to the 52 cards instead of the whole screen (score bar, buttons, slots).
@@ -59,16 +68,22 @@ namespace Solitaire
             cardLayer.gameObject.AddComponent<Canvas>();
             cardLayer.gameObject.AddComponent<GraphicRaycaster>();
 
+            // Halos for legal drop targets while a card is dragged. They sit under the cards, so they show as a glow
+            // around the target's edges.
+            for (int p = 0; p < Pile.Count; p++)
+            {
+                Image glow = UIBuilder.Image(slotLayer, "Glow " + p, CardArt.SoftGlow, GlowLegal);
+                glow.rectTransform.anchorMin = glow.rectTransform.anchorMax = new Vector2(0f, 1f);
+                glow.enabled = false;
+                glows[p] = glow;
+            }
+
             for (int p = 0; p < Pile.Count; p++)
             {
                 Image slot = UIBuilder.Image(slotLayer, "Slot " + p, CardArt.RoundedOutline, Theme.Slot);
                 slot.rectTransform.anchorMin = slot.rectTransform.anchorMax = new Vector2(0f, 1f);
                 slots[p] = slot;
-                if (Pile.IsFoundation(p))
-                {
-                    Text a = UIBuilder.FitLabel(slot.transform, "A", Theme.Slot, TextAnchor.MiddleCenter);
-                    a.rectTransform.Anchor(0.2f, 0.3f, 0.8f, 0.7f);
-                }
+                if (Pile.IsFoundation(p)) FoundationMarks(slot.transform);
             }
             slots[Pile.Waste].enabled = false;
 
@@ -84,6 +99,33 @@ namespace Solitaire
 
             for (int id = 0; id < Cards.DeckSize; id++)
                 cards[id] = CardView.Create(cardLayer, id, this, Theme.CardBacks[settings.CardBack]);
+
+            // How many cards are left in the stock, on a pill at the foot of the pile.
+            Image badge = UIBuilder.Image(overlayLayer, "Stock Count", CardArt.Rounded, new Color(0f, 0f, 0f, 0.55f));
+            stockBadge = badge.rectTransform;
+            stockBadge.anchorMin = stockBadge.anchorMax = new Vector2(0f, 1f);
+            stockCount = UIBuilder.Label(stockBadge, "", 20, Theme.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            stockCount.rectTransform.Stretch();
+        }
+
+        /// <summary>
+        /// An empty foundation shows a faint A over the four suits: any ace starts any foundation, so no one suit.
+        /// </summary>
+        static void FoundationMarks(Transform slot)
+        {
+            TextMeshProUGUI a = UIBuilder.Label(slot, "A", 10, Theme.Slot, TextAlignmentOptions.Center, FontStyles.Bold);
+            a.rectTransform.Anchor(0.1f, 0.38f, 0.9f, 0.82f);
+            a.enableAutoSizing = true;
+            a.fontSizeMin = 4f;
+            a.fontSizeMax = 200f;
+            Suit[] order = { Suit.Spades, Suit.Hearts, Suit.Clubs, Suit.Diamonds };
+            for (int i = 0; i < 4; i++)
+            {
+                float x = 0.14f + i * 0.18f;
+                Image pip = UIBuilder.Image(slot, "Suit", CardArt.SuitSprite(order[i]), Theme.Slot);
+                pip.preserveAspect = true;
+                pip.rectTransform.Anchor(x, 0.16f, x + 0.18f, 0.32f);
+            }
         }
 
         RectTransform TopLeftLayer(string name)
@@ -137,15 +179,18 @@ namespace Solitaire
             Vector2 size = area.rect.size;
             lastAreaSize = size;
             float w = size.x, h = size.y;
-            // Seven columns across, and room below the top row for about 2.5 card heights of fanned tableau.
-            float cw = Mathf.Min(w / 8f, h / (1.4f * 3.6f), 200f);
+            // Seven columns across with narrow gaps (and the same gap at each edge), and room below the top row for
+            // about 2.5 card heights of fanned tableau. A tall phone is limited by its width, a landscape one by height.
+            const float gapRatio = 0.055f;
+            float cw = Mathf.Min(w / (7f + 8f * gapRatio), h / (1.4f * 3.6f), 200f);
             float ch = cw * 1.4f;
-            float gap = cw * 0.12f;
+            float gap = cw * gapRatio;
             cardSize = new Vector2(cw, ch);
+            bool tall = h > w * 1.2f;
 
             float x0 = (w - (7f * cw + 6f * gap)) / 2f + cw / 2f;
-            float topY = -(gap + ch / 2f);
-            float tableauY = topY - ch - gap * 1.4f;
+            float topY = -(gap * 2f + ch / 2f);
+            float tableauY = topY - ch - gap * 3f;
             float X(int col) => x0 + col * (cw + gap);
 
             slotPos[Pile.Stock] = new Vector2(X(0), topY);
@@ -153,19 +198,28 @@ namespace Solitaire
             for (int f = 0; f < 4; f++) slotPos[Pile.Foundation(f)] = new Vector2(X(3 + f), topY);
             for (int c = 0; c < 7; c++) slotPos[Pile.Tableau(c)] = new Vector2(X(c), tableauY);
 
+            // A face-up card shows its top strip, where the corner index is; a tall screen has room to show more.
             fanDown = ch * 0.11f;
-            fanUp = ch * 0.27f;
+            fanUp = ch * (tall ? 0.34f : 0.3f);
             wasteFanX = cw * 0.3f;
-            bottomLimit = -h + gap * 0.5f;
+            bottomLimit = -h + gap;
 
+            float corner = (CardArt.CornerRadius + 4) / Mathf.Max(1f, cw * 0.085f);
             for (int p = 0; p < Pile.Count; p++)
             {
                 RectTransform rt = slots[p].rectTransform;
                 rt.sizeDelta = cardSize;
                 rt.anchoredPosition = slotPos[p];
-                slots[p].pixelsPerUnitMultiplier = (CardArt.CornerRadius + 4) / Mathf.Max(1f, cw * 0.085f);
+                slots[p].pixelsPerUnitMultiplier = corner;
+                RectTransform g = glows[p].rectTransform;
+                g.sizeDelta = cardSize * new Vector2(1.3f, 1.24f);
+                glows[p].pixelsPerUnitMultiplier = corner * 0.8f;
             }
             foreach (CardView c in cards) c.SetSize(cardSize);
+
+            stockBadge.sizeDelta = new Vector2(cw * 0.5f, cw * 0.26f);
+            stockBadge.anchoredPosition = slotPos[Pile.Stock] + new Vector2(0f, -ch / 2f + cw * 0.21f);
+            stockCount.fontSize = cw * 0.19f;
         }
 
         /// <summary>Where each card of a tableau column goes, squeezing the fan when the column would run off the table.</summary>
@@ -176,15 +230,23 @@ namespace Solitaire
             for (int i = 0; i < pile.Count - 1; i++)
                 if (!Cards.IsFaceUp(pile[i])) down++;
             int up = Mathf.Max(0, pile.Count - 1 - down);
-            float needed = down * fanDown + up * fanUp;
             float available = (origin.y - cardSize.y / 2f) - bottomLimit - cardSize.y;
-            float scale = needed > available && needed > 0f ? Mathf.Max(0.2f, available / needed) : 1f;
+            float downStep = fanDown, upStep = fanUp;
+            if (down * downStep + up * upStep > available)
+            {
+                // Too long for the table: close up the face-down cards first, since nobody reads their backs, and
+                // only then the face-up ones, which keep their corner index showing as long as they can.
+                float minDown = cardSize.y * 0.04f;
+                if (down > 0) downStep = Mathf.Clamp((available - up * upStep) / down, minDown, fanDown);
+                if (up > 0 && down * downStep + up * upStep > available)
+                    upStep = Mathf.Max(fanUp * 0.2f, (available - down * downStep) / up);
+            }
 
             float y = origin.y;
             for (int i = 0; i < pile.Count; i++)
             {
                 result.Add(new Vector2(origin.x, y));
-                y -= (Cards.IsFaceUp(pile[i]) ? fanUp : fanDown) * scale;
+                y -= Cards.IsFaceUp(pile[i]) ? upStep : downStep;
             }
         }
 
@@ -233,7 +295,10 @@ namespace Solitaire
                 }
             }
 
-            recycleIcon.enabled = game.GetPile(Pile.Stock).Count == 0;
+            int stockLeft = game.GetPile(Pile.Stock).Count;
+            stockBadge.gameObject.SetActive(stockLeft > 0);
+            stockCount.text = stockLeft.ToString();
+            recycleIcon.enabled = stockLeft == 0;
             recycleIcon.color = game.CanRecycle ? new Color(1f, 1f, 1f, 0.6f) : new Color(1f, 1f, 1f, 0.12f);
             SortSiblings();
         }
@@ -317,6 +382,7 @@ namespace Solitaire
                 c.SetShadow(true);
                 c.transform.SetAsLastSibling();
             }
+            ShowGlows();
             return true;
         }
 
@@ -325,6 +391,36 @@ namespace Solitaire
             if (dragCards.Count == 0) return;
             Vector2 basePos = ToLocal(e) - dragGrab;
             for (int i = 0; i < dragCards.Count; i++) dragCards[i].Rect.anchoredPosition = basePos + dragOffsets[i];
+            HighlightGlow(FindDropTarget(dragCards[0].Rect.anchoredPosition, ToLocal(e)));
+        }
+
+        /// <summary>A soft halo under every pile the held cards may go to.</summary>
+        void ShowGlows()
+        {
+            glowBest = -2;
+            for (int p = 0; p < Pile.Count; p++)
+            {
+                bool legal = p >= Pile.Foundation0 && p != dragPile && game.CanMove(dragPile, dragIndex, p);
+                glows[p].enabled = legal;
+                if (!legal) continue;
+                glows[p].rectTransform.anchoredPosition = DropCenter(p);
+                glows[p].color = GlowLegal;
+            }
+        }
+
+        /// <summary>Brightens the halo of the pile the cards would land on if let go now.</summary>
+        void HighlightGlow(int best)
+        {
+            if (best == glowBest) return;
+            glowBest = best;
+            for (int p = 0; p < Pile.Count; p++)
+                if (glows[p].enabled) glows[p].color = p == best ? GlowBest : GlowLegal;
+        }
+
+        void HideGlows()
+        {
+            foreach (Image g in glows) g.enabled = false;
+            glowBest = -2;
         }
 
         /// <summary>Drops the held cards on the best legal pile, or sends them gliding back.</summary>
@@ -332,6 +428,7 @@ namespace Solitaire
         {
             if (dragCards.Count == 0) return;
             int to = FindDropTarget(dragCards[0].Rect.anchoredPosition, ToLocal(e));
+            HideGlows();
             foreach (CardView c in dragCards) c.Dragging = false;
             dragCards.Clear();
             dragOffsets.Clear();
@@ -342,6 +439,7 @@ namespace Solitaire
 
         void CancelDrag()
         {
+            HideGlows();
             if (dragCards.Count == 0) return;
             foreach (CardView c in dragCards) c.Dragging = false;
             dragCards.Clear();
